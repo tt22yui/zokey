@@ -176,14 +176,14 @@ fn load_config(dir: &Path) -> Option<Config> {
     let text = match std::fs::read_to_string(&file) {
         Ok(text) => text,
         Err(err) => {
-            log(&format!("读不到 {}：{}", file.display(), err));
+            log(&format!("读不到 {}：{}", MENU_FILE, err));
             return None;
         }
     };
     match serde_json::from_str::<Config>(&text) {
         Ok(cfg) => Some(cfg),
         Err(err) => {
-            log(&format!("解析 {} 失败：{}", file.display(), err));
+            log(&format!("解析 {} 失败：{}", MENU_FILE, err));
             None
         }
     }
@@ -192,6 +192,10 @@ fn load_config(dir: &Path) -> Option<Config> {
 /// 排查用日志：DLL 跑在 explorer 里，没有控制台也不该弹窗，
 /// 出问题时唯一能留下的线索就是 %TEMP%\zokey-shell.log 里这一行。
 /// 超过 64 KB 就整份重来 —— 右键点得再多也不该让它无限长。
+///
+/// **只记数量和文件名，绝不记绝对路径**：这个日志会跟着 exe / 被贴进 issue 一起走，
+/// 而安装目录（`C:\Users\<用户名>\…`）本身就是能定位到人的信息。
+/// 主程序的 `verb.log` 同样有脱敏处理，两边口径要一致。
 fn log(text: &str) {
     use std::io::Write;
     let path = std::env::temp_dir().join("zokey-shell.log");
@@ -293,8 +297,7 @@ impl IShellExtInit_Impl for ZoKeyMenu_Impl {
         let (title, entries) = entries(&cfg, has_file, has_dir, paths.len());
         if entries.is_empty() {
             log(&format!(
-                "空菜单：目录={} 选中 {} 项（文件={} 目录={}）配置 enabled={} open={}",
-                dir.display(),
+                "空菜单：选中 {} 项（文件={} 目录={}）配置 enabled={} open={}",
                 paths.len(),
                 has_file,
                 has_dir,
@@ -302,7 +305,7 @@ impl IShellExtInit_Impl for ZoKeyMenu_Impl {
                 cfg.open
             ));
         } else {
-            log(&format!("菜单 {} 项，选中 {} 项，目录 {}", entries.len(), paths.len(), dir.display()));
+            log(&format!("菜单 {} 项，选中 {} 项", entries.len(), paths.len()));
         }
 
         let mut state = self.state();
