@@ -4,6 +4,7 @@ version = "1.1.1"
 edition = "2021"
 rust-version = "1.77"
 description = "佐键的进程内右键菜单扩展（只在 exe 同目录被资源管理器加载）"
+license = "AGPL-3.0-only"
 publish = false
 
 [lib]

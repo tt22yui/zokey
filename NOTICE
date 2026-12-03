@@ -1,7 +1,10 @@
 佐键 ZoKey
 Copyright 2026 ZoKey
 
-本产品采用 Apache License 2.0 授权，全文见同目录的 LICENSE。
+本产品采用 GNU Affero General Public License v3.0（AGPL-3.0-only）授权，全文见同目录的 LICENSE。
+
+AGPL 第 13 条要求：如果你修改后把它作为网络服务提供给他人使用，必须向使用者提供对应源码。
+原样使用与再分发不受此额外约束。
 
 本产品包含第三方开源组件（Tauri、React、Vite 等），其版权与许可信息见各自依赖包内
 附带的 LICENSE / NOTICE 文件，以及 `src-tauri/Cargo.lock` 所记录的确切版本。

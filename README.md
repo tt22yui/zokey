@@ -113,4 +113,7 @@ scripts/bump-version.mjs  一次改完 5 个文件里的版本号
 
 ## 许可
 
-[Apache-2.0](LICENSE)。Copyright 2026 ZoKey。
+[AGPL-3.0-only](LICENSE)。Copyright 2026 ZoKey。
+
+改过之后如果作为网络服务对外提供，需要按 AGPL 第 13 条向使用者提供源码；
+自己用、原样分发不受影响。
