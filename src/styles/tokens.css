@@ -17,8 +17,10 @@
   --color-rule: oklch(35% 0.008 70); --color-rule-2: oklch(43% 0.01 70);
   --color-accent: oklch(80% 0.12 78); --color-accent-ink: oklch(24% 0.05 75); --color-accent-soft: oklch(36% 0.05 78); --color-focus: oklch(80% 0.12 78);
   --color-bad: oklch(72% 0.15 25); --color-bad-soft: oklch(34% 0.05 25);
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
-  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  /* 全系统栈，不打包字体文件：Windows 落到 Segoe UI + 雅黑，macOS 落到 SF + 苹方。
+     等宽优先 Cascadia Mono（Win11 自带），旧系统退 Consolas，再退 ui-monospace。 */
+  --font-display: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", ui-sans-serif, sans-serif; --font-body: var(--font-display);
+  --font-outlier: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", SFMono-Regular, Menlo, monospace;
   /* 圆角只有三档：小控件 4、控件 6、容器 10 */
   --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
   --radius-card: var(--r-lg); --radius-pill: var(--r-md);

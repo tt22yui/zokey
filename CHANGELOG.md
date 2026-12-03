@@ -10,15 +10,14 @@
 
 ### 变更
 
-- **正文字体从 Host Grotesk 换成 Inter**。Host Grotesk 由 ITF 以 *ITF Free Font License*
-  发布，那份许可给的是使用权、不是再分发权 —— 把 woff2 提交进公开仓库等于把字体文件本身
-  发给所有人。换成 SIL OFL 1.1 的 Inter 后授权链干净，观感同为中性无衬线。
-- **补上两款字体的许可正文**：`src/styles/fonts/Inter-OFL.txt`、
-  `src/styles/fonts/Atkinson-Hyperlegible-Mono-OFL.txt`，并加一份 `README.md` 记录来源与版本
-  （OFL 要求分发字体时随附许可，之前的仓库里一份都没有）。
-- Atkinson Hyperlegible Mono 换成上游 `@fontsource` 的 latin 子集文件（17.7 KB → 10.1 KB），
-  与原许可正文严格对应；Inter 子集 23.7 KB。中文仍回落系统中文字体。
-- `docs/screenshots/` 里三张图还是旧字体渲染的，观感差异很小，下次更新截图时会一并换掉。
+- **去掉自托管的界面字体，改回系统字体栈**。v1.1.1 里打包了 Inter 与 Atkinson Hyperlegible Mono
+  两个 latin 子集 woff2（共约 34 KB），只为让路径、数字这些拉丁字符在 Windows 与 macOS 上
+  渲染一致；中文本来就不在子集里、一直回落系统字体，收益只剩英文与数字那一段，不值这份维护成本
+  —— 删掉 `src/styles/fonts/`（含两份 OFL 正文）、`@font-face`、NOTICE 里的字体授权段。
+  等宽改为 Cascadia Mono → Consolas 兜底。
+- 字体变量原来在 `tokens.css` 和 `app.css` 各定义一份（后者覆盖前者），现在只留 `tokens.css` 一处。
+- **`docs/` 不再入库**：三张界面图是旧字体渲染的，全部作废，`.gitignore` 里连同 `docs/` 一起忽略；
+  README 顶部的截图区块（含图注）一并撤下，等重截后再补。仓库因此少了约 400 KB。
 
 ## [v1.1.1] - 2026-12-03
 

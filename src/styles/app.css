@@ -5,22 +5,8 @@
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* 字体自带，断网也不变形（latin 子集，中文回落系统中文字体）
-   两款都是 SIL OFL 1.1，许可正文在同目录：Inter-OFL.txt / Atkinson-Hyperlegible-Mono-OFL.txt */
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 400 500;
-  font-display: swap;
-  src: url("./fonts/inter-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Atkinson Hyperlegible Mono";
-  font-style: normal;
-  font-weight: 400 500;
-  font-display: swap;
-  src: url("./fonts/atkinson-hyperlegible-mono-400.woff2") format("woff2");
-}
+/* 字体全部走系统栈，不再打包 woff2：拉丁部分用 Segoe UI / SF，中文按顺序回落雅黑 / 苹方。
+   字体变量只在 tokens.css 定义一处 —— 之前这里还覆盖了一份，改字体容易改一处漏一处。 */
 
 /* 窗口是 transparent + decorations:false：整页透明，底色和圆角都由 .app 画，
    四角之外必须真的透明，否则圆角外面会露一个直角色块 */
@@ -28,9 +14,6 @@ html, body { background: transparent; }
 
 :root {
   --window-r: var(--r-lg);
-  --font-display: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-display);
-  --font-outlier: "Atkinson Hyperlegible Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
   --h-top: 50px;
   --h-bar: 62px;
   --h-status: 26px;

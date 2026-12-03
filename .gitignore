@@ -27,11 +27,13 @@ RELEASE_NOTES.md
 /disabled/
 /pending/
 
-# 截图 / 设计稿 / 本地工具（不入库；对外界面图只放 docs/screenshots）
+# 截图 / 设计稿 / 本地工具（不入库）
 /.shots/
 /.hallmark/
 /.tools/
 /.workbuddy/
+# 界面截图也不入库了：字体换成系统栈后旧图全部作废，重截图之前先不占仓库体积
+docs/
 
 # 编辑器 / 系统垃圾
 .vscode/
