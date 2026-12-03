@@ -42,11 +42,17 @@ DLL 缺失退回静态动词、以及背景 / 桌面菜单上，「仅单选」�
 把「当前 HEAD 已经是要发的东西」变成「新版本号 + 一次提交 + 一个 annotated tag」。
 
 只做这三件事；**不构建、不打包、不投递、不推送。**
-`npm run tauri build`、传共享盘属于流水线的下一段，与定版分开。
+`npm run pack` 属于流水线的下一段，与定版分开。
 
-构建由 CI 接手：打 tag 并推送后，`.github/workflows/release.yml` 会先跑前端类型检查与
-后端单元测试，全绿才构建**绿色版 ZIP（唯一产物，不出安装包）**并发布到 Release。
-本地发布永远止于 tag。
+**出包**：`npm run pack`（= `node scripts/tauri.mjs build`）先编右键菜单 DLL、再 `tauri build`、
+最后 `scripts/pack.mjs` 出 `ZoKey-v<版本>-win64.zip`（唯一产物，里面是同名文件夹，含
+`zokey.exe` + `zokey_shell_ext.dll`）。不出安装包、不出裸 exe、没有 `latest.json`
+（本项目没有自动更新通道）。
+
+构建由 CI 接手：打 tag 并推送后，`.github/workflows/release.yml` 在 `windows-latest` 上跑
+`npm run pack` 并把 ZIP 挂到 Release。**CI 不跑测试** —— 类型检查（`npx tsc --noEmit`）与
+后端单测（`cargo test --workspace`）是提交前的本地门槛，CI 里再跑一遍只是重复消耗 runner，
+拦不住「本地没跑就推 tag」的情况。本地发布永远止于 tag。
 
 ### 硬规则（四条，不得自行放宽）
 
@@ -59,7 +65,7 @@ DLL 缺失退回静态动词、以及背景 / 桌面菜单上，「仅单选」�
 4. **暂存区有未提交的东西就停下来提醒**，列明细让用户选（一起发 / 先单独提交 / 先撤掉 / 取消发布）。
    绝不因为「反正要发版」就把工作区其它改动扫进版本提交。
 
-### 版本号分布（5 处，必须一致）
+### 版本号分布（7 处，必须一致）
 
 | 文件 | 位置 | 谁来改 |
 |---|---|---|
@@ -71,7 +77,7 @@ DLL 缺失退回静态动词、以及背景 / 桌面菜单上，「仅单选」�
 | `src-tauri/Cargo.lock` | `name = "zokey"` 那一段 `version` | 脚本 |
 | `src-tauri/Cargo.lock` | `name = "zokey-shell-ext"` 那一段 `version` | 脚本 |
 
-前两个交给 npm 才不会写坏锁文件；后三个用 `scripts/bump-version.mjs` 一次改完。
+前两个交给 npm 才不会写坏锁文件；其余用 `scripts/bump-version.mjs` 一次改完。
 
 ```bash
 node scripts/bump-version.mjs --check        # 只读：打印各处版本，不一致时退出码 1
@@ -109,7 +115,8 @@ git diff --stat                               # 确认只有版本文件变了
 #### 2 · 提交（只提交版本文件）
 
 ```bash
-git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml \
+  src-tauri/shell-ext/Cargo.toml src-tauri/Cargo.lock
 git commit -m "chore(release): v0.1.3"
 ```
 
@@ -124,11 +131,26 @@ git commit -m "chore(release): v0.1.3"
 git log --oneline v0.1.2..HEAD                # 换成上一个 tag，照着写
 ```
 
-在文件里加一节 `## [vX.Y.Z] - YYYY-MM-DD`（**版本号带 v，和 tag 完全一致**），
-把 `[Unreleased]` 里的内容挪进来。
+在文件里加一节，标题写成 `## vX.Y.Z — 一句话标题`（**版本号带 v，和 tag 完全一致**），
+紧接一行日期 `YYYY-MM-DD`，把 `[Unreleased]` 里的内容挪进来：
 
-打 tag 之前没写这节，发布流水线会直接失败（`截取本次版本的发布日志` 那一步），
-因为 CI 不会把整份 CHANGELOG 贴进 Release。
+```markdown
+## v0.1.3 — 三视图统一成行式列表
+
+2026-12-03
+
+- …
+```
+
+正文由 `scripts/release-notes.mjs` 从这一段抽出来（`--tag` 认 `vX.Y.Z`；旧写法
+`## [vX.Y.Z] - 日期` 也认，历史段不用改写）。发版前可以先本地看一眼会长什么样：
+
+```bash
+node scripts/release-notes.mjs --tag v0.1.3 --stdout
+```
+
+漏写这段不会让流水线失败，但 Release 正文会变成一句「本版未在 CHANGELOG.md 里记条目」，
+等于发了个没有发布日志的版本 —— 发版前自己核对一眼。
 
 #### 4 · 打 tag
 
@@ -166,6 +188,6 @@ git push origin v0.1.3
 | 脚本报版本号不一致 | 停下，列出各文件版本，让用户定基准 |
 | 提交后版本号写错、tag 还没打 | 改文件 → `git commit --amend`（**仅限未打 tag 且未推送**） |
 | tag 打在了错的 commit | `git tag -d v0.1.3` 重打，先确认没推送过 |
-| CI 报「CHANGELOG 里没有 [vX.Y.Z]」 | 补上那一节，删 tag 重打（tag 未推送时），或直接重跑工作流 |
+| CI 发的 Release 正文写着「本版未记条目」 | CHANGELOG 漏了版本段：补上后删 tag 重打（tag 未推送时），或直接重跑工作流 |
 | 用户要「发布并推送」但推送被拒 | 报原文，不 `--force`、不擅自 rebase |
-| 构建产物没更新就发版 | 提醒：发布不含构建，`dist/` 与 exe 需要另行 `npm run tauri build` |
+| 构建产物没更新就发版 | 提醒：发布不含构建，ZIP 需要另行 `npm run pack` |

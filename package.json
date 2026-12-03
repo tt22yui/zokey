@@ -9,7 +9,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "tauri": "tauri",
+    "tauri": "node scripts/tauri.mjs",
+    "pack": "node scripts/tauri.mjs build",
+    "release:notes": "node scripts/release-notes.mjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {

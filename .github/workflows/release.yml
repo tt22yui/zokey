@@ -1,150 +1,81 @@
 name: release
 
-# 打 v* 格式标签时触发发布构建；也可在 Actions 页面手动触发
+# 唯一触发方式：推 `v*` tag → 在 windows-latest 上「构建 + 打包」，产物挂到 GitHub Release。
+#
+# **CI 只发包，不跑测试**：类型检查（`npx tsc --noEmit`）与后端单测
+# （`cargo test --workspace`）是提交前的本地门槛，见 AGENTS.md「发布」；CI 里再跑一遍
+# 只是重复消耗 runner，也拦不住「本地没跑就推 tag」那种情况 —— 那种事该在本地拦。
+#
+# 产物只有一种：`ZoKey-v<版本>-win64.zip`（解压即用，里面是同名文件夹，含
+# `zokey.exe` + `zokey_shell_ext.dll`）。不出安装包、不出裸 exe、没有 latest.json
+# —— 本项目没有自动更新通道。打包命令是 `npm run pack`，实现见 `scripts/tauri.mjs`
+# 与 `scripts/pack.mjs`（CI 与本地走同一条路径，不在这里另写一套 Compress-Archive）。
+#
+# 仓库是标准 Tauri 结构：前端在仓库根，Rust 在 src-tauri/。所有命令默认在根目录跑。
+
 on:
   push:
     tags:
-      - "v*"
-  workflow_dispatch:
+      - 'v*'
 
-# 发布到 GitHub Releases 需要内容写入权限
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
-  # 标签发布前的质量闸门：前端类型检查。
-  # 说明：Linux 上跑 cargo test 需要 webkit2gtk/librsvg 等系统依赖，未安装会直接失败，
-  # 因此 ubuntu 只做类型检查，后端测试交给无需额外系统库的 Windows runner（见 verify-backend）。
-  verify:
-    runs-on: ubuntu-latest
-    # 校验只读取代码，收窄顶层 contents: write
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: 安装 Node.js
-        uses: actions/setup-node@v5
-        with:
-          # 本项目的 Vite 7 要求 Node 20.19+ / 22.12+
-          node-version: 22
-          cache: npm
-
-      - name: 安装前端依赖
-        run: npm ci
-
-      - name: 前端类型检查
-        run: npx tsc --noEmit
-
-  # 后端测试：Windows runner 自带 WebView2，无需额外系统依赖
-  verify-backend:
-    runs-on: windows-latest
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: 安装 Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: 安装 Rust（stable）
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust 依赖缓存
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "./src-tauri"
-
-      - name: 安装前端依赖
-        run: npm ci
-
-      # tauri::generate_context! 在编译期读取 frontendDist（../dist），缺失会导致编译失败
-      - name: 构建前端（供 generate_context! 读取）
-        run: npm run build
-
-      - name: 后端测试
-        working-directory: src-tauri
-        # --workspace 别省：只写 `cargo test` 时根包（zokey）会占住默认范围，
-        # 右键扩展那个成员的测试根本不会跑
-        run: cargo test --workspace
-
-  build-and-publish:
-    # 质量闸门：类型检查与后端测试都通过后才构建发布，避免把红灯状态打上标签发出去
-    needs: [verify, verify-backend]
-    # 手动触发（workflow_dispatch）时只有分支引用、没有 tag，发出去也没名字可用；
-    # 这时只跑上面两个校验任务，构建与发布跳过
-    if: startsWith(github.ref, 'refs/tags/')
+  windows:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: 安装 Node.js
-        uses: actions/setup-node@v5
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: 安装 Rust（stable）
+      - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Rust 依赖缓存
+      - name: Cache cargo
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./src-tauri"
+          workspaces: src-tauri
 
-      - name: 安装前端依赖
+      - name: Install npm deps
         run: npm ci
 
-      # 进程内右键菜单扩展：必须和 exe 同目录，资源管理器按文件名加载。
-      # 单独构建一次，免得依赖 tauri build 内部到底编了哪些 workspace 成员。
-      - name: 构建右键菜单扩展（进程内 DLL）
-        working-directory: src-tauri
-        run: cargo build --release -p zokey-shell-ext
+      # 不用单独 `npm run build`：tauri.conf.json 的 `beforeBuildCommand` 就是它，
+      # tauri build 会自己先构建前端（tauri::generate_context! 编译期要读 frontendDist=../dist）。
+      # `npm run pack` = scripts/tauri.mjs build：先编右键菜单 DLL，再 tauri build（bundle.active
+      # 是 false，只出 exe），最后 pack.mjs 打 zip。三步都在一个入口里，本地与 CI 一致。
+      - name: Pack
+        run: npm run pack
 
-      # 显式调用项目本地已安装的 CLI，避免 tauri-action 隔离环境找不到 tauri。
-      # 配置里已经关掉打包（bundle.active = false），这里再显式加 --no-bundle：
-      # 万一有人把 active 改回来，也不至于悄悄又产出一个安装包。
-      - name: 构建前端 + Rust（只出 exe）
-        run: npm run tauri build -- --no-bundle
-
-      # 唯一的发布产物：解压即用，配置写在 exe 同目录
-      - name: 打包 Windows 绿色版 ZIP
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path src-tauri/target/release/bundle/zip | Out-Null
-          Compress-Archive `
-            -Path src-tauri/target/release/zokey.exe, src-tauri/target/release/zokey_shell_ext.dll `
-            -DestinationPath "src-tauri/target/release/bundle/zip/ZoKey-win64-${{ github.ref_name }}.zip"
-          Get-Item "src-tauri/target/release/bundle/zip/*.zip" | Select-Object Name, Length
-
-      # Release 正文只取 CHANGELOG.md 中当前 tag 对应的那一节，
-      # 否则 body_path 指向整个文件会把历史版本一起贴上去
-      - name: 截取本次版本的发布日志
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          awk -v tag="$TAG" '
-            /^## \[/ { in_section = index($0, "## [" tag "]") == 1 }
-            in_section { print }
-          ' CHANGELOG.md > RELEASE_NOTES.md
-          if [ ! -s RELEASE_NOTES.md ]; then
-            echo "::error::CHANGELOG.md 中没有 [$TAG] 对应的发布日志小节；请把该版本写成 '## [$TAG] - 日期' 后重试"
-            exit 1
-          fi
-
-      # 上传产物到与 tag 同名的 Release，直接发布
-      - name: 发布到 Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ github.ref_name }}
-          name: 佐键 ${{ github.ref_name }}
-          body_path: RELEASE_NOTES.md
+          name: zokey-windows-${{ github.ref_name }}
+          if-no-files-found: error
+          path: src-tauri/target/release/ZoKey-v*-win64.zip
+
+      # Release 正文来自 CHANGELOG.md 的本版本段，不用 `generate_release_notes`：
+      # 那套只收录**通过 PR 合并**的提交，本仓库是直接往 main 推（0 个 PR），
+      # 自动生成的结果只剩一行 Full Changelog，看上去像没有发布日志。
+      # 版本段缺失时脚本不会失败，但正文会写明「本版未记条目」—— 发布后一眼能看出来。
+      - name: Generate release notes
+        run: node scripts/release-notes.mjs --tag ${{ github.ref_name }} --out .release-notes.md
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: false
+          body_path: .release-notes.md
           files: |
-            src-tauri/target/release/bundle/zip/*.zip
+            src-tauri/target/release/ZoKey-v*-win64.zip

@@ -10,6 +10,14 @@
 
 ### 变更
 
+- **发布机制对齐同系列项目**：本地与 CI 走同一条出包路径。新增 `scripts/pack.mjs`
+  （`ZoKey-v<版本>-win64.zip`，内含 `zokey.exe` + `zokey_shell_ext.dll`，套一层同名文件夹）、
+  `scripts/tauri.mjs`（`npm run tauri build` 编完自动出包，另给一条 `npm run pack`）、
+  `scripts/release-notes.mjs`（Release 正文从 CHANGELOG 本版段生成，尾附 compare 链接）。
+  `release.yml` 随之重写：**不再在 CI 里跑 `tsc` / `cargo test`**（改回提交前的本地门槛，
+  与参考项目口径一致），不再用 `awk` 现抽正文，产物名从 `ZoKey-win64-v1.1.1.zip` 改成
+  `ZoKey-v1.1.1-win64.zip`。CHANGELOG 的版本段新写法是 `## vX.Y.Z — 一句话标题`，
+  旧的 `## [vX.Y.Z] - 日期` 仍然被识别，历史段不改写。
 - **去掉自托管的界面字体，改回系统字体栈**。v1.1.1 里打包了 Inter 与 Atkinson Hyperlegible Mono
   两个 latin 子集 woff2（共约 34 KB），只为让路径、数字这些拉丁字符在 Windows 与 macOS 上
   渲染一致；中文本来就不在子集里、一直回落系统字体，收益只剩英文与数字那一段，不值这份维护成本

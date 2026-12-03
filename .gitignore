@@ -19,6 +19,7 @@ pnpm-debug.log*
 *.rej
 *~
 RELEASE_NOTES.md
+.release-notes.md
 
 # exe 同目录的运行时配置（在仓库根目录跑 exe 时会生成；
 # 里面是用户自己的菜单项、发送到目标与动作日志，不该进版本库）

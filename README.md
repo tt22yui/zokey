@@ -43,7 +43,9 @@
 
 到 [Releases](https://github.com/tt22yui/zokey/releases) 下最新一版，只有一个包：
 
-- `ZoKey-win64-<版本>.zip`——解压到任意**可写**目录，双击 `zokey.exe` 就能用。
+- `ZoKey-v<版本>-win64.zip`——解压到任意**可写**目录，双击 `zokey.exe` 就能用。
+  压缩包里是同名文件夹，`zokey.exe` 旁边的 `zokey_shell_ext.dll` **不能删**：
+  它是进程内右键菜单扩展，缺了会退化成注册表静态动词（多选时没有「不限项数」那套能力）。
   没有安装程序、不写开机启动项；删掉文件夹就等于卸载（卸载前先在界面右上角关掉总开关，
   否则它写进 `HKCU` 的右键菜单键还会留着）。
 
@@ -77,7 +79,8 @@ npm install
 npm run dev          # 只开前端，浏览器里看，用的是 mock 示例数据
 npm run tauri dev    # 真机调试
 npm run build        # 类型检查 + 打包前端到 dist/
-npm run tauri build  # 本地构建，只出 exe（配置里已关闭打包）
+npm run tauri build  # 本地构建，编 exe 与右键菜单 DLL，但不打 zip
+npm run pack         # 一条命令出绿色包 ZoKey-v<版本>-win64.zip
 npm run check        # 只跑类型检查
 ```
 
@@ -102,14 +105,18 @@ src-tauri/              Rust 侧
   src/startmenu.rs      开始菜单扫描与隐藏
   src/shortcut.rs       建 / 读 .lnk
   src/icons.rs          从 exe 里抠图标
-scripts/bump-version.mjs  一次改完 5 个文件里的版本号
-.github/workflows/release.yml  打 v* 标签后校验、构建、发 Release
+scripts/bump-version.mjs  一次改完 7 处版本号
+scripts/release-notes.mjs 从 CHANGELOG 本版段生成 Release 正文
+scripts/tauri.mjs  `npm run tauri` 的包装层：build 之后自动出包
+scripts/pack.mjs  出 ZoKey-v<版本>-win64.zip（exe + 右键菜单 DLL）
+.github/workflows/release.yml  打 v* 标签后构建、发 Release
 ```
 
 ## 发布
 
 发版规则写在 [`AGENTS.md`](AGENTS.md)：升版本号 → 提交 → 写 `CHANGELOG.md` 里对应小节 → 打 `vX.Y.Z` tag。
-推送 tag 后 CI 会先跑前端类型检查与后端单元测试，全绿才构建绿色版 ZIP（唯一的发布产物）并发布。
+推送 tag 后 CI 只做打包与发布（构建绿色版 ZIP，唯一的发布产物）；类型检查与后端单测是提交前的本地门槛，
+CI 不再重跑。
 
 ## 许可
 
