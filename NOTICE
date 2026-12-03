@@ -5,3 +5,7 @@ Copyright 2026 ZoKey
 
 本产品包含第三方开源组件（Tauri、React、Vite 等），其版权与许可信息见各自依赖包内
 附带的 LICENSE / NOTICE 文件，以及 `src-tauri/Cargo.lock` 所记录的确切版本。
+
+界面字体 Inter 与 Atkinson Hyperlegible Mono 均以 SIL Open Font License 1.1 授权，
+许可正文见 `src/styles/fonts/` 下的 `Inter-OFL.txt` 与
+`Atkinson-Hyperlegible-Mono-OFL.txt`。

@@ -5,13 +5,14 @@
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* 字体自带，断网也不变形（latin 子集，中文回落系统中文字体） */
+/* 字体自带，断网也不变形（latin 子集，中文回落系统中文字体）
+   两款都是 SIL OFL 1.1，许可正文在同目录：Inter-OFL.txt / Atkinson-Hyperlegible-Mono-OFL.txt */
 @font-face {
-  font-family: "Host Grotesk";
+  font-family: "Inter";
   font-style: normal;
   font-weight: 400 500;
   font-display: swap;
-  src: url("./fonts/host-grotesk-400.woff2") format("woff2");
+  src: url("./fonts/inter-400.woff2") format("woff2");
 }
 @font-face {
   font-family: "Atkinson Hyperlegible Mono";
@@ -27,7 +28,7 @@ html, body { background: transparent; }
 
 :root {
   --window-r: var(--r-lg);
-  --font-display: "Host Grotesk", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-display);
   --font-outlier: "Atkinson Hyperlegible Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
   --h-top: 50px;

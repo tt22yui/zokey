@@ -8,7 +8,17 @@
 
 ## [Unreleased]
 
-（暂无）
+### 变更
+
+- **正文字体从 Host Grotesk 换成 Inter**。Host Grotesk 由 ITF 以 *ITF Free Font License*
+  发布，那份许可给的是使用权、不是再分发权 —— 把 woff2 提交进公开仓库等于把字体文件本身
+  发给所有人。换成 SIL OFL 1.1 的 Inter 后授权链干净，观感同为中性无衬线。
+- **补上两款字体的许可正文**：`src/styles/fonts/Inter-OFL.txt`、
+  `src/styles/fonts/Atkinson-Hyperlegible-Mono-OFL.txt`，并加一份 `README.md` 记录来源与版本
+  （OFL 要求分发字体时随附许可，之前的仓库里一份都没有）。
+- Atkinson Hyperlegible Mono 换成上游 `@fontsource` 的 latin 子集文件（17.7 KB → 10.1 KB），
+  与原许可正文严格对应；Inter 子集 23.7 KB。中文仍回落系统中文字体。
+- `docs/screenshots/` 里三张图还是旧字体渲染的，观感差异很小，下次更新截图时会一并换掉。
 
 ## [v1.1.1] - 2026-12-03
 
