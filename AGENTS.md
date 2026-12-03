@@ -45,9 +45,12 @@ DLL 缺失退回静态动词、以及背景 / 桌面菜单上，「仅单选」�
 `npm run pack` 属于流水线的下一段，与定版分开。
 
 **出包**：`npm run pack`（= `node scripts/tauri.mjs build`）先编右键菜单 DLL、再 `tauri build`、
-最后 `scripts/pack.mjs` 出 `ZoKey-v<版本>-win64.zip`（唯一产物，里面是同名文件夹，含
-`zokey.exe` + `zokey_shell_ext.dll`）。不出安装包、不出裸 exe、没有 `latest.json`
-（本项目没有自动更新通道）。
+最后 `scripts/pack.mjs` 出四样东西：`ZoKey-v<版本>-win64.zip`（解压即用，同名文件夹里含
+`zokey.exe` + `zokey_shell_ext.dll`）、`…-win64.exe` 与 `…-win64.dll`（在线更新的两个载荷）、
+`latest.json`（更新清单）。不出安装包。
+
+在线更新的仓库地址写在两处，**改仓库要一起改**：`src-tauri/src/update.rs` 的 `UPDATE_REPO`
+（客户端去哪取清单）与 `scripts/pack.mjs` 的 `UPDATE_REPO`（清单里的下载链接按谁拼）。
 
 构建由 CI 接手：打 tag 并推送后，`.github/workflows/release.yml` 在 `windows-latest` 上跑
 `npm run pack` 并把 ZIP 挂到 Release。**CI 不跑测试** —— 类型检查（`npx tsc --noEmit`）与

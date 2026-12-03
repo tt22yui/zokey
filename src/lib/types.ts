@@ -55,3 +55,25 @@ export interface AppState {
 }
 
 export type ViewKey = "menu" | "sendto" | "start";
+
+/** 更新清单里给用户看的那部分（`check_update` 的返回值，对应 Rust 侧 `update::UpdateInfo`） */
+export interface UpdateInfo {
+  /** 新版本号，形如 `1.1.3` */
+  version: string;
+  /** 当前运行的版本，用于界面上「1.1.2 → 1.1.3」那种对比 */
+  current: string;
+  /** 更新说明（来自清单的 `notes`，通常是 CHANGELOG 的一句话标题），可能为空 */
+  notes: string;
+  /** 所有载荷的字节数之和；清单没写时为 0 */
+  size: number;
+  /** 发布日期，原样透传（清单里通常是 RFC 3339） */
+  pubDate: string;
+}
+
+/** 更新下载进度（`update:progress` 事件的载荷，对应 Rust 侧 `update::UpdateProgress`） */
+export interface UpdateProgress {
+  /** download 搬字节 → verify 校验 sha256 → launch 起替换器 */
+  phase: "download" | "verify" | "launch";
+  copied: number;
+  total: number;
+}

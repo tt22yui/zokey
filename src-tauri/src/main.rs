@@ -12,6 +12,7 @@ mod sendto;
 mod shell;
 mod shortcut;
 mod startmenu;
+mod update;
 mod verbs;
 
 use serde::Serialize;
@@ -128,6 +129,49 @@ fn remove_start(path: String) -> Result<Vec<startmenu::Entry>, String> {
     Ok(startmenu::list())
 }
 
+/// 查一次更新。`null` 表示已经是最新版本；错误要传给界面（用户是主动点的，得知道为什么没结果）。
+#[tauri::command]
+async fn check_update() -> Result<Option<update::UpdateInfo>, String> {
+    match update::check_with_timeout(env!("CARGO_PKG_VERSION").to_string()) {
+        Some(result) => result,
+        None => Err("检查更新超时，网络可能不通".to_string()),
+    }
+}
+
+/// 下载 + 校验 + 起替换器。返回新版本号，调用方随后要调 `quit_app`。
+///
+/// 下载过程中每 256KB 发一次 `update:progress`（`{ phase, copied, total }`）。
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::Emitter;
+
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let info = update::check(&current)?
+        .ok_or_else(|| "已经是最新版本".to_string())?;
+
+    let emitter = app.clone();
+    let mut report = move |progress: update::UpdateProgress| {
+        let _ = emitter.emit("update:progress", &progress);
+    };
+    let staged = update::stage_with_progress(&info, &mut report)?;
+
+    // 换位得等本进程退出，所以先把替换器拉起来；它跑的是**新** exe
+    let exe = staged
+        .iter()
+        .find(|p| p.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false))
+        .ok_or_else(|| "下载结果里没有 exe".to_string())?;
+    update::launch_replacer(exe)?;
+
+    report(update::UpdateProgress { phase: "launch", copied: info.size, total: info.size });
+    Ok(info.version)
+}
+
+/// 退出程序。更新要换 exe，必须由界面主动叫停这个进程，替换器才会开始换位。
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// 关掉 WebView2 自带的右键菜单（刷新 / 另存为 / 检查元素）。
 /// 前端只是它的补充：真正的菜单由 WebView2 宿主决定，JS 拦不全。
 fn disable_context_menu(window: &tauri::WebviewWindow) {
@@ -146,8 +190,22 @@ fn main() {
     // 老版本的配置从 %APPDATA% 搬到 exe 旁边（只搬一次）
     paths::migrate();
 
-    // 作为右键命令被调用时不启动窗口
+    // 更新用的两个替身进程分支必须排在**所有初始化之前**：
+    // 它们要么在等旧进程退出（此时程序目录还被占着），要么刚从换位后的 exe 起来，
+    // 都不该建窗口、更不该去抢单实例锁。
     let args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = args.iter().position(|a| a == "--apply-update") {
+        let pid = args.get(pos + 1).and_then(|v| v.parse().ok()).unwrap_or(0);
+        update::run_replacer(pid);
+        return;
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--relaunch") {
+        let pid = args.get(pos + 1).and_then(|v| v.parse().ok()).unwrap_or(0);
+        update::run_relauncher(pid);
+        return;
+    }
+
+    // 作为右键命令被调用时不启动窗口
     if let Some(pos) = args.iter().position(|a| a == "--verb") {
         let verb = args.get(pos + 1).cloned().unwrap_or_default();
         // 两个来源，最后合成一份文件列表：
@@ -193,6 +251,10 @@ fn main() {
             }
         }))
         .setup(|app| {
+            // 上一轮更新可能留下没换位的 .new.* 文件（下载完就崩了之类），启动时清掉。
+            // 不删 .old.*：那是用户回滚用的保险。
+            update::cleanup_leftovers();
+
             // 窗口是 visible:false 起的（透明窗口在首帧之前会闪一下白底），
             // 由前端首帧后调 window_show 亮出来；这里兜底，免得脚本挂了窗口永不出现
             let handle = app.handle().clone();
@@ -220,7 +282,10 @@ fn main() {
             set_sendto_enabled,
             remove_sendto,
             set_start_enabled,
-            remove_start
+            remove_start,
+            check_update,
+            install_update,
+            quit_app
         ])
         .run(tauri::generate_context!())
         .expect("佐键启动失败");

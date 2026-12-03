@@ -1,17 +1,17 @@
 /**
- * 出包：把 `src-tauri/target/release` 里的两个产物打成一个 Windows 绿色包。
- *
- * 本仓库**只有一个**交付形态：
+ * 出包：把 `src-tauri/target/release` 里的产物打成发布用的四样东西。
  *
  *   ZoKey-v<ver>-win64.zip    解压即用（里面是同名文件夹，含 exe 与右键菜单 DLL）
+ *   ZoKey-v<ver>-win64.exe    在线更新的载荷（裸 exe）
+ *   ZoKey-v<ver>-win64.dll    在线更新的载荷（裸 DLL）
+ *   latest.json               更新清单，客户端读 `releases/latest/download/latest.json`
  *
  * 为什么必须两个文件一起发：`zokey_shell_ext.dll` 得和 exe **同目录**，资源管理器才按文件名
  * 加载得到进程内右键菜单。只发 exe 会静默退化成注册表静态动词 —— 没有多选上限那套能力。
- * 也正因为如此，这里不产「裸 exe」载荷，更没有 `latest.json`：那个清单服务于自动更新，
- * 本项目没有更新通道。
+ * 在线更新同理：只换 exe 会让新主程序配着旧扩展跑，所以清单里列两项、各自带 sha256。
  *
  * 为什么 zip 由脚本现打、不用 Tauri 的 bundle：`bundle.targets` 里没有 `zip`
- * （合法值只有 deb/rpm/appimage/nsis/msi/app/dmg/all），而 `bundle.active` 是 false —— 
+ * （合法值只有 deb/rpm/appimage/nsis/msi/app/dmg/all），而 `bundle.active` 是 false ——
  * 本程序的数据跟着 exe 走，用安装器装到别处等于打开就空列表。
  *
  * 只用 Windows 自带的 bsdtar 出 zip（`tar.exe -a -c -f x.zip` 会按扩展名选格式），
@@ -23,13 +23,31 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tauriDir = join(root, "src-tauri");
 const releaseDir = join(tauriDir, "target", "release");
+
+/**
+ * 更新通道所在仓库（`owner/repo`）。**和 `src-tauri/src/update.rs` 的 `UPDATE_REPO`
+ * 必须一致** —— 客户端按那个常量去 `releases/latest/download/latest.json` 取清单，
+ * 这里的用途是把清单里的载荷地址拼成同一个仓库的 Release 下载链接。
+ */
+const UPDATE_REPO = "tt22yui/zokey";
 
 /** 版本号以 tauri.conf.json 为准：打进 exe 的资源版本就是它，文件名跟着它走。 */
 const { version } = JSON.parse(readFileSync(join(tauriDir, "tauri.conf.json"), "utf8"));
@@ -106,6 +124,53 @@ execFileSync(bin, ["-a", "-c", "-f", out, "-C", join(releaseDir, ".pack"), name]
 });
 rmSync(join(releaseDir, ".pack"), { recursive: true, force: true });
 
+// ---------- 在线更新：载荷 + 清单 ----------
+
+/** 载荷的绝对地址：`.../releases/download/v<ver>/<file>`，tag 与版本号同形。 */
+const payloadUrl = (fileName) =>
+  `https://github.com/${UPDATE_REPO}/releases/download/v${version}/${fileName}`;
+
+/**
+ * Release 的一句话标题，取自 CHANGELOG 的 `## v<版本> — 标题`。
+ *
+ * 只是为了让更新弹窗里能显示一句人话；CHANGELOG 还没写这一段（本地先出包）就留空，
+ * 界面会退回只显示版本号。
+ */
+function changelogTitle() {
+  try {
+    const text = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+    const match = new RegExp(`^##\\s+v?${version.replace(/\./g, "\\.")}\\s*[—-]\\s*(.+)$`, "m").exec(
+      text
+    );
+    return match ? match[1].trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+const payloads = artifacts.map((file) => {
+  const source = join(releaseDir, file);
+  const ext = file.slice(file.lastIndexOf("."));
+  const out = join(releaseDir, `${name}${ext}`);
+  copyFileSync(source, out);
+  const bytes = readFileSync(source);
+  return {
+    name: file,
+    url: payloadUrl(`${name}${ext}`),
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    size: bytes.length,
+  };
+});
+
+const manifest = {
+  version,
+  notes: changelogTitle(),
+  pub_date: new Date().toISOString(),
+  files: payloads,
+};
+const manifestPath = join(releaseDir, "latest.json");
+writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
 // ---------- 汇报 ----------
 
 const built = statSync(join(releaseDir, "zokey.exe")).mtime;
@@ -120,4 +185,8 @@ console.log(
   `  zokey_shell_ext.dll ${mb(statSync(join(releaseDir, "zokey_shell_ext.dll")).size)}` +
     ` → zip ${mb(statSync(out).size)}`
 );
-console.log(`  下一步：提交并打 tag v${version}，推 tag 后 CI 会把它挂到 GitHub Release`);
+for (const payload of payloads) {
+  console.log(`✓ ${name}${payload.name.slice(payload.name.lastIndexOf("."))}  sha256 ${payload.sha256.slice(0, 12)}…`);
+}
+console.log(`✓ latest.json  v${version}${manifest.notes ? ` · ${manifest.notes}` : ""}`);
+console.log(`  下一步：提交并打 tag v${version}，推 tag 后 CI 会把这四样挂到 GitHub Release`);

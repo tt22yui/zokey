@@ -1,5 +1,14 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppState, MenuItem, MenuState, SendToEntry, StartEntry } from "./types";
+import { listen } from "@tauri-apps/api/event";
+import type {
+  AppState,
+  MenuItem,
+  MenuState,
+  SendToEntry,
+  StartEntry,
+  UpdateInfo,
+  UpdateProgress
+} from "./types";
 import { mock } from "./mock";
 
 /** 在 Tauri 窗口里走 Rust 命令；用浏览器跑 `npm run dev` 时走示例数据 */
@@ -38,5 +47,24 @@ export const api = {
     inTauri ? invoke<StartEntry[]>("set_start_enabled", { path, enabled }) : mock.setStartEnabled(path, enabled),
 
   removeStart: (path: string): Promise<StartEntry[]> =>
-    inTauri ? invoke<StartEntry[]>("remove_start", { path }) : mock.removeStart(path)
+    inTauri ? invoke<StartEntry[]>("remove_start", { path }) : mock.removeStart(path),
+
+  /** 查一次更新。`null` = 已经是最新；网络类错误会抛出来，由调用方决定要不要打扰用户 */
+  checkUpdate: (): Promise<UpdateInfo | null> =>
+    inTauri ? invoke<UpdateInfo | null>("check_update") : Promise.resolve(null),
+
+  /** 下载 + 校验 + 起替换器，返回新版本号。调用方随后要调 `quitApp` 让进程退出 */
+  installUpdate: (): Promise<string> => invoke<string>("install_update"),
+
+  /** 退出程序：更新要换 exe，必须由界面主动叫停这个进程，替换器才会开始换位 */
+  quitApp: (): Promise<void> => invoke<void>("quit_app"),
+
+  /** 订阅下载进度。返回取消订阅函数；浏览器预览里没有更新，直接返回空函数 */
+  onUpdateProgress: (handler: (progress: UpdateProgress) => void): (() => void) => {
+    if (!inTauri) return () => {};
+    const unlisten = listen<UpdateProgress>("update:progress", (event) => handler(event.payload));
+    return () => {
+      void unlisten.then((off) => off());
+    };
+  }
 };

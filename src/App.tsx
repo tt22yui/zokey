@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, isDesktop } from "./lib/api";
-import type { AppState, MenuItem, SendToEntry, StartEntry, ViewKey } from "./lib/types";
+import type { AppState, MenuItem, SendToEntry, StartEntry, UpdateInfo, ViewKey } from "./lib/types";
 import { Sprite } from "./components/Sprite";
 import { TopBar } from "./components/TopBar";
 import { Toolbar } from "./components/Toolbar";
@@ -11,6 +11,7 @@ import { StatusBar } from "./components/StatusBar";
 import { ItemDialog } from "./components/ItemDialog";
 import { TargetDialog } from "./components/TargetDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { UpdateDialog } from "./components/UpdateDialog";
 import { windowShow } from "./lib/window";
 import { useWindowDrag } from "./lib/useWindowDrag";
 
@@ -37,6 +38,8 @@ export default function App() {
   const [group, setGroup] = useState("all");
   const [sort, setSort] = useState<"group" | "name">("group");
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updateOpen, setUpdateOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [status, setStatus] = useState({
     text: isDesktop ? "只在当前用户下生效" : "浏览器预览：用的是示例数据",
@@ -89,6 +92,22 @@ export default function App() {
       clearTimeout(statusTimer.current);
     };
   }, [flash]);
+
+  // 启动时静默查一次更新：查不到 / 网络不通都不打扰用户，只是不出现那个按钮。
+  // 真正下载要用户点按钮才开始 —— 没人喜欢程序自己在后台换掉 exe。
+  useEffect(() => {
+    if (!isDesktop) return;
+    let alive = true;
+    api
+      .checkUpdate()
+      .then((info) => {
+        if (alive && info) setUpdate(info);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const subtitle = useMemo(() => {
     // 同一处注册表全机器共用：多份佐键会互相抢占，启动时如果发现刚才归别人，得说一声
@@ -204,7 +223,14 @@ export default function App() {
   return (
     <div className="app">
       <Sprite />
-      <TopBar view={view} onView={setView} query={query} onQuery={setQuery} />
+      <TopBar
+        view={view}
+        onView={setView}
+        query={query}
+        onQuery={setQuery}
+        update={update}
+        onUpdateOpen={() => setUpdateOpen(true)}
+      />
       <Toolbar
         view={view}
         subtitle={subtitle}
@@ -266,6 +292,9 @@ export default function App() {
       )}
       {dialog?.kind === "confirm" && (
         <ConfirmDialog text={dialog.text} onClose={() => setDialog(null)} onConfirm={dialog.run} />
+      )}
+      {updateOpen && update && (
+        <UpdateDialog info={update} onClose={() => setUpdateOpen(false)} />
       )}
     </div>
   );

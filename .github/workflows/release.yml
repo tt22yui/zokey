@@ -6,10 +6,13 @@ name: release
 # （`cargo test --workspace`）是提交前的本地门槛，见 AGENTS.md「发布」；CI 里再跑一遍
 # 只是重复消耗 runner，也拦不住「本地没跑就推 tag」那种情况 —— 那种事该在本地拦。
 #
-# 产物只有一种：`ZoKey-v<版本>-win64.zip`（解压即用，里面是同名文件夹，含
-# `zokey.exe` + `zokey_shell_ext.dll`）。不出安装包、不出裸 exe、没有 latest.json
-# —— 本项目没有自动更新通道。打包命令是 `npm run pack`，实现见 `scripts/tauri.mjs`
-# 与 `scripts/pack.mjs`（CI 与本地走同一条路径，不在这里另写一套 Compress-Archive）。
+# 产物四样，全部由 `npm run pack` 产出（实现见 scripts/tauri.mjs 与 scripts/pack.mjs，
+# CI 与本地走同一条路径，不在这里另写一套 Compress-Archive）：
+#   ZoKey-v<版本>-win64.zip   解压即用（exe + 右键菜单 DLL，套一层同名文件夹）
+#   ZoKey-v<版本>-win64.exe   在线更新的载荷
+#   ZoKey-v<版本>-win64.dll   在线更新的载荷（右键菜单扩展）
+#   latest.json               在线更新清单，客户端读 releases/latest/download/latest.json
+# 不出安装包：程序数据跟着 exe 走，安装器装到别处等于打开就空列表。
 #
 # 仓库是标准 Tauri 结构：前端在仓库根，Rust 在 src-tauri/。所有命令默认在根目录跑。
 
@@ -54,16 +57,23 @@ jobs:
       # 不用单独 `npm run build`：tauri.conf.json 的 `beforeBuildCommand` 就是它，
       # tauri build 会自己先构建前端（tauri::generate_context! 编译期要读 frontendDist=../dist）。
       # `npm run pack` = scripts/tauri.mjs build：先编右键菜单 DLL，再 tauri build（bundle.active
-      # 是 false，只出 exe），最后 pack.mjs 打 zip。三步都在一个入口里，本地与 CI 一致。
+      # 是 false，只出 exe），最后 pack.mjs 打 zip、拷两个裸载荷、写 latest.json。
+      # 四样产物一个入口，本地与 CI 完全一致。
       - name: Pack
         run: npm run pack
 
+      # latest.json 是**在线更新的清单**（客户端读 `releases/latest/download/latest.json`），
+      # 两个裸文件是清单指向的载荷 —— 必须和 zip 一起挂到 Release，缺一个更新链就断。
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: zokey-windows-${{ github.ref_name }}
           if-no-files-found: error
-          path: src-tauri/target/release/ZoKey-v*-win64.zip
+          path: |
+            src-tauri/target/release/ZoKey-v*-win64.zip
+            src-tauri/target/release/ZoKey-v*-win64.exe
+            src-tauri/target/release/ZoKey-v*-win64.dll
+            src-tauri/target/release/latest.json
 
       # Release 正文来自 CHANGELOG.md 的本版本段，不用 `generate_release_notes`：
       # 那套只收录**通过 PR 合并**的提交，本仓库是直接往 main 推（0 个 PR），
@@ -79,3 +89,6 @@ jobs:
           body_path: .release-notes.md
           files: |
             src-tauri/target/release/ZoKey-v*-win64.zip
+            src-tauri/target/release/ZoKey-v*-win64.exe
+            src-tauri/target/release/ZoKey-v*-win64.dll
+            src-tauri/target/release/latest.json

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ViewKey } from "../lib/types";
+import type { UpdateInfo, ViewKey } from "../lib/types";
 import { windowClose, windowMinimize } from "../lib/window";
 import { AppMark } from "./ActionIcon";
 
@@ -14,6 +14,9 @@ interface Props {
   onView: (view: ViewKey) => void;
   query: string;
   onQuery: (value: string) => void;
+  /** 查到新版本时才有值；按钮只在有更新时出现 */
+  update: UpdateInfo | null;
+  onUpdateOpen: () => void;
 }
 
 /**
@@ -23,7 +26,7 @@ interface Props {
  * 这里只把搜索框和窗口按钮标成 `data-no-drag`。系统标题栏是关掉的
  * （decorations:false + 透明窗口），点了页签再拖也不会有原生标题栏把点击吃掉。
  */
-export function TopBar({ view, onView, query, onQuery }: Props) {
+export function TopBar({ view, onView, query, onQuery, update, onUpdateOpen }: Props) {
   const search = useRef<HTMLInputElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -101,6 +104,20 @@ export function TopBar({ view, onView, query, onQuery }: Props) {
           }}
         />
       </div>
+
+      {/* 有新版本才出现：不占常驻空间，也不用单独一个「检查更新」入口 */}
+      {update && (
+        <button
+          className="updbtn"
+          type="button"
+          data-no-drag
+          title={`有新版本 ${update.version}，点击更新`}
+          onClick={onUpdateOpen}
+        >
+          <span className="updbtn__dot" aria-hidden="true" />
+          新版本 {update.version}
+        </button>
+      )}
 
       <div className="win" data-no-drag>
         <button className="win__b" type="button" title="最小化" aria-label="最小化" onClick={() => void windowMinimize()}>
