@@ -1,0 +1,42 @@
+# 依赖与构建产物
+node_modules
+dist
+.vite
+src-tauri/target
+src-tauri/gen
+bundle
+*.zip
+*.tsbuildinfo
+
+# 临时产物 / 本地验证残留
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+RELEASE_NOTES.md
+
+# exe 同目录的运行时配置（在仓库根目录跑 exe 时会生成；
+# 里面是用户自己的菜单项、发送到目标与动作日志，不该进版本库）
+/menu.json
+/icons/
+/disabled/
+/pending/
+
+# 截图 / 设计稿 / 本地工具（不入库；对外界面图只放 docs/screenshots）
+/.shots/
+/.hallmark/
+/.tools/
+/.workbuddy/
+
+# 编辑器 / 系统垃圾
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

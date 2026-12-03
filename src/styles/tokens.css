@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  /* 正文 15、控件 13、辅助 12、脚注 11.5：中文在深色底上小于 11.5 会糊 */
+  --text-xs: 0.71875rem; --text-sm: 0.8125rem; --text-md: 0.9375rem; --text-lg: 1.0625rem; --text-xl: 1.1875rem; --text-2xl: 1.375rem; --text-3xl: 1.625rem;
+  --text-display-s: 1.1875rem; --text-display: 1.375rem; --text-section: 1.0625rem; --text-title: 0.9375rem; --text-lead: 0.9375rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 380ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* 雾灰暮色：底子抬到 26%、文字压到 91%，两侧同时内收。
+     比纯深色柔和（不刺眼），又不至于像 50% 中灰那样放不下三级文字。
+     实测：正文 11.9:1、次要 4.99:1、主色 8.2:1，全部过 AA。 */
+  --color-paper: oklch(26% 0.006 70); --color-paper-2: oklch(30% 0.007 70); --color-paper-3: oklch(22% 0.005 70);
+  --color-ink: oklch(91% 0.006 70); --color-ink-2: oklch(80% 0.008 70); --color-muted: oklch(66% 0.008 70);
+  --color-rule: oklch(35% 0.008 70); --color-rule-2: oklch(43% 0.01 70);
+  --color-accent: oklch(80% 0.12 78); --color-accent-ink: oklch(24% 0.05 75); --color-accent-soft: oklch(36% 0.05 78); --color-focus: oklch(80% 0.12 78);
+  --color-bad: oklch(72% 0.15 25); --color-bad-soft: oklch(34% 0.05 25);
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  /* 圆角只有三档：小控件 4、控件 6、容器 10 */
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
+  --radius-card: var(--r-lg); --radius-pill: var(--r-md);
+  --rule-hair: 1px;
+  --shadow-card: none;
+  --shadow-pop: 0 24px 56px -28px rgb(0 0 0 / 0.85), 0 3px 10px rgb(0 0 0 / 0.35);
+  /* 中文不用负字距：-0.03em 是给拉丁文调的，套在中文字上会挤在一起 */
+  --tracking-display: 0; --display-weight: 500;
+}

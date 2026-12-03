@@ -1,0 +1,36 @@
+[package]
+name = "zokey-shell-ext"
+version = "1.1.1"
+edition = "2021"
+rust-version = "1.77"
+description = "佐键的进程内右键菜单扩展（只在 exe 同目录被资源管理器加载）"
+publish = false
+
+[lib]
+name = "zokey_shell_ext"
+# cdylib 给资源管理器用；rlib 给 cargo test 用（测试要从外部调 DllGetClassObject）
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+# `#[implement]` 生成的代码会直接引用 `::windows_core::...`，所以它是必需的直接依赖
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    # STGMEDIUM / ReleaseStgMedium 被 Gdi + StructuredStorage 两个特性门控
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com_StructuredStorage",
+    # STGMEDIUM / ReleaseStgMedium 挂在 Ole 下面（数据对象取 CF_HDROP 要用）
+    "Win32_System_Ole",
+    # IShellExtInit 的 impl trait 被 Registry 特性门控
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    # ITEMIDLIST 在 Shell::Common 里
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }

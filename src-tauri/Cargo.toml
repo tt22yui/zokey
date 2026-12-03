@@ -1,0 +1,50 @@
+# 右键菜单扩展（shell-ext）要和主程序共用一个 target 目录，构建产物才会并排
+# 落在 target/release 下（DLL 就在 exe 旁边，资源管理器按同目录名加载）。
+[workspace]
+members = ["shell-ext"]
+
+[package]
+name = "zokey"
+version = "1.1.1"
+description = "ZoKey 佐键，右键菜单与系统入口管理"
+authors = ["ZoKey"]
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+winreg = "0.52"
+arboard = "3"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_LibraryLoader",
+] }
+webview2-com = "0.39"
+# 建 / 读 .lnk 要 IShellLinkW + IPersistFile。版本跟 tauri 依赖树里已有的
+# windows 0.62.2 对齐，免得同一个 crate 编两遍。
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
