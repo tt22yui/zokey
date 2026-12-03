@@ -5032,7 +5032,7 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zokey"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "arboard",
  "serde",
@@ -5048,7 +5048,7 @@ dependencies = [
 
 [[package]]
 name = "zokey-shell-ext"
-version = "1.1.1"
+version = "1.1.2"
 dependencies = [
  "serde",
  "serde_json",

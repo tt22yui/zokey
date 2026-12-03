@@ -6,7 +6,9 @@
 发布流水线（`.github/workflows/release.yml`）会按 tag 名截取对应小节作为 Release 正文，
 找不到就直接失败 —— 这样不会把整个文件的历史版本一起贴到 Release 里。
 
-## [Unreleased]
+## v1.1.2 — 系统字体、AGPL-3.0 与日志脱敏
+
+2026-12-03
 
 ### 变更
 
