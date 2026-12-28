@@ -556,15 +556,27 @@ fn name_of(path: &Path) -> String {
 fn scatter(path: &str) -> Result<(), String> {
     let dir = Path::new(path);
     let parent = dir.parent().ok_or("没有上级目录")?;
-    let children: Vec<PathBuf> = fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .map(|e| e.path())
-        .collect();
+    let name = dir.file_name().ok_or("拿不到名称")?.to_string_lossy().to_string();
+
+    // 先给目录本身加一个随机 5 位后缀再解散：临时名字和同级都不重名，
+    // 后面的搬运流程就按这个新名字的目录走，结束后整个目录删掉
+    let staged = parent.join(suffixed(parent, &name)?);
+    fs::rename(dir, &staged).map_err(|e| format!("给「{}」加后缀失败：{}", name, e))?;
+
+    let children: Vec<PathBuf> = match fs::read_dir(&staged) {
+        Ok(entries) => entries.flatten().map(|e| e.path()).collect(),
+        Err(e) => {
+            // 还没动过里面的东西，把名字改回去，别让失败留下一个改过名的目录
+            let _ = fs::rename(&staged, dir);
+            return Err(e.to_string());
+        }
+    };
 
     // 先检查再动手，避免移一半
     for child in &children {
         if parent.join(child.file_name().ok_or("拿不到名称")?).exists() {
+            // 同样还没搬运，改回原名再报错
+            let _ = fs::rename(&staged, dir);
             return Err(format!("「{}」已存在，先处理它", child.file_name().unwrap().to_string_lossy()));
         }
     }
@@ -572,7 +584,37 @@ fn scatter(path: &str) -> Result<(), String> {
         let dest = parent.join(child.file_name().ok_or("拿不到名称")?);
         fs::rename(child, dest).map_err(|e| e.to_string())?;
     }
-    fs::remove_dir(dir).map_err(|e| e.to_string())
+    fs::remove_dir(&staged).map_err(|e| e.to_string())
+}
+
+/// 目录加后缀后的名字：`原名-a3f9k`。同级撞名就再抽一次。
+fn suffixed(parent: &Path, name: &str) -> Result<String, String> {
+    for _ in 0..16 {
+        let candidate = format!("{}-{}", name, random_suffix());
+        if !parent.join(&candidate).exists() {
+            return Ok(candidate);
+        }
+    }
+    Err(format!("给「{}」起临时名失败了，再试一次", name))
+}
+
+/// 随机 5 位小写字母 + 数字。种子取自标准库 `RandomState`（系统随机源），
+/// 不额外引 rand 依赖；只用小写，避免 Windows 不区分大小写带来的撞名。
+fn random_suffix() -> String {
+    use std::collections::hash_map::RandomState;
+    use std::hash::{BuildHasher, Hasher};
+
+    const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let mut state = RandomState::new().build_hasher().finish() | 1;
+    let mut out = String::with_capacity(5);
+    for _ in 0..5 {
+        // xorshift64：把一份随机种子展开成 5 个独立取值
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        out.push(CHARS[(state % CHARS.len() as u64) as usize] as char);
+    }
+    out
 }
 
 /// 「发送到开始菜单」：给每个选中项在用户开始菜单里放一个同名快捷方式。
@@ -1163,6 +1205,66 @@ mod tests {
         assert!(fs::read(&inner_ads).is_err(), "子树里的标记也该没了");
         assert!(inner.exists());
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scatter_suffix_is_five_lowercase_alnum() {
+        for _ in 0..50 {
+            let s = random_suffix();
+            assert_eq!(s.len(), 5);
+            assert!(s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
+        }
+        // 两次连续取值不应该总是一样（种子确实是随机的）
+        let picks: std::collections::HashSet<String> = (0..8).map(|_| random_suffix()).collect();
+        assert!(picks.len() > 1);
+    }
+
+    #[test]
+    fn suffixed_skips_names_already_taken() {
+        let dir = scratch("suffix");
+        fs::create_dir_all(dir.join("资料")).unwrap();
+        let first = suffixed(&dir, "资料").unwrap();
+        assert!(first.starts_with("资料-"));
+        assert_eq!(first.len(), "资料-".len() + 5);
+        assert!(!dir.join(&first).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scatter_moves_children_up_and_removes_folder() {
+        let dir = scratch("scatter");
+        let folder = dir.join("待拆");
+        fs::create_dir_all(folder.join("子目录")).unwrap();
+        fs::write(folder.join("a.txt"), "1").unwrap();
+        fs::write(folder.join("子目录").join("b.txt"), "2").unwrap();
+
+        scatter(&folder.to_string_lossy()).unwrap();
+
+        assert!(!folder.exists(), "解散完原目录要消失");
+        assert!(dir.join("a.txt").exists());
+        assert!(dir.join("子目录").join("b.txt").exists());
+        // 上一层只留下搬上来的东西，不留带随机后缀的空壳
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scatter_conflict_restores_original_name() {
+        let dir = scratch("scatter-clash");
+        let folder = dir.join("待拆");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.txt"), "1").unwrap();
+        fs::write(dir.join("a.txt"), "outer").unwrap();
+
+        assert!(scatter(&folder.to_string_lossy()).is_err());
+        // 失败时不能把子项搬出去，也不能留下带后缀的改名目录
+        assert!(folder.exists(), "冲突时要改回原名");
+        assert!(folder.join("a.txt").exists());
+        assert_eq!(fs::read_to_string(dir.join("a.txt")).unwrap(), "outer");
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(left.len(), 2);
         let _ = fs::remove_dir_all(&dir);
     }
 }
